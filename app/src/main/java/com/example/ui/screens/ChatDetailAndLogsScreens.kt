@@ -402,12 +402,6 @@ fun LogsAndAccountScreen(
                     currentMode = themeMode,
                     onSelectMode = onSelectThemeMode,
                 )
-                Text(
-                    text = "RelayPulse • Made by Zenkai",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
         }
 

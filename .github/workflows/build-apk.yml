@@ -29,6 +29,20 @@ jobs:
             base64 -d debug.keystore.base64 > debug.keystore
           fi
 
+      - name: Generate fallback debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -38,16 +52,23 @@ jobs:
       - name: Prepare APK filename
         run: cp app/build/outputs/apk/debug/app-debug.apk RelayPulse.apk
 
-      - name: Upload RelayPulse APK Artifact
+      - name: Export project source
+        run: git archive --format=zip --prefix=RelayPulse/ HEAD > RelayPulse-Source.zip
+
+      - name: Upload APK and source artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RelayPulse-APK
-          path: RelayPulse.apk
+          name: RelayPulse-Export
+          path: |
+            RelayPulse.apk
+            RelayPulse-Source.zip
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: RelayPulse APK (Latest Build)
-          body: Official Android APK build of RelayPulse by Zenkai.
-          files: RelayPulse.apk
+          name: RelayPulse Export (Latest Build)
+          body: Installable Android APK and project source archive.
+          files: |
+            RelayPulse.apk
+            RelayPulse-Source.zip

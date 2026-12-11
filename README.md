@@ -2,8 +2,6 @@
 
 **Cross-platform DM & Group Chat Automation for TikTok, Instagram, and Snapchat.**
 
-Built by **Zenkai**
-
 ---
 
 ## Overview
@@ -36,14 +34,19 @@ RelayPulse is a native Android application built with Kotlin and Jetpack Compose
 
 ## Download & Build APK
 
-### Direct Download (GitHub Releases)
-1. Open the **Releases** section on the right side of this repository (or open the **Actions** tab -> **Build RelayPulse Android APK**).
-2. Download **`RelayPulse.apk`** and install it on your Android device.
+### Download APK and Source
+1. Open https://github.com/itzsawadirow1/RelayPulse-Dm-Automation/releases/latest
+2. Download **`RelayPulse.apk`** to install the app.
+3. Download **`RelayPulse-Source.zip`** for the project source.
 
 ### Local Build
 ```bash
 if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
   base64 -d debug.keystore.base64 > debug.keystore
+elif [ ! -f debug.keystore ]; then
+  keytool -genkeypair -v -keystore debug.keystore -storepass android \
+    -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+    -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 fi
 chmod +x gradlew
 ./gradlew :app:assembleDebug
@@ -51,8 +54,10 @@ chmod +x gradlew
 The compiled APK will be output to:
 `app/build/outputs/apk/debug/app-debug.apk`
 
----
+To create a source archive from the committed project without including local build output or signing keys:
+```bash
+git archive --format=zip --prefix=RelayPulse/ HEAD -o RelayPulse-Source.zip
+```
 
-## Author
+Google Sign-In and cloud sync require valid Firebase project configuration; the included APK build does not replace those credentials.
 
-Developed and maintained by **Zenkai**.
