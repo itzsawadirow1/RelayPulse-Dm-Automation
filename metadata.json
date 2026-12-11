@@ -1,0 +1,6 @@
+{
+  "name": "RelayPulse",
+  "description": "Built by Zenkai — Cross-platform DM & group chat manager for TikTok, Instagram, Snapchat, and webhooks with automated 8-hour recurring messaging and animated 3-mode themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

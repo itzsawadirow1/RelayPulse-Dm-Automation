@@ -1,11 +1,59 @@
-<div align="center">
+# RelayPulse
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Cross-platform DM & Group Chat Automation for TikTok, Instagram, and Snapchat.**
 
-  <h1>Built with AI Studio</h2>
+Built by **Zenkai**
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+---
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Overview
 
-</div>
+RelayPulse is a native Android application built with Kotlin and Jetpack Compose for managing Direct Messages and Group conversations across **TikTok**, **Instagram**, and **Snapchat** from a single workspace. You can sign in directly to your personal social accounts, import active DM and group threads, and schedule recurring custom messages every **8 hours**.
+
+---
+
+## Features
+
+- **Direct Account Sessions** — Built-in web portal with persistent cookie sessions to sign in to your personal TikTok, Instagram, and Snapchat accounts, sync conversations, and dispatch messages.
+- **8-Hour Automated Scheduling** — Mark any individual contact or group chat to send recurring templated messages (`{name}`, `{platform}`, `{time}`) every 8 hours (or 4h / 12h / 24h) in the background using `WorkManager`.
+- **Notification Bridge & Quick Reply** — Captures incoming DM notifications via `NotificationListenerService` and supports instant inline replies when available.
+- **Custom Webhooks & Official APIs** — Supports custom JSON webhook relays and official Instagram / TikTok Business messaging endpoints.
+- **Cloud Sync & Isolation** — Google Sign-In via Jetpack Credential Manager with per-user isolated Cloud Firestore storage for connected platforms, chat targets, and delivery logs.
+- **3-Mode Animated Theming** — Switch smoothly between **System**, **Light**, **Dark**, and **Cyber Neon AMOLED** modes with DataStore persistence and spring-driven UI transitions.
+
+---
+
+## Tech Stack
+
+- **Language:** Kotlin
+- **UI:** Jetpack Compose + Material Design 3
+- **Background Jobs:** AndroidX WorkManager
+- **Persistence:** Cloud Firestore + Jetpack DataStore Preferences
+- **Authentication:** Firebase Auth + Google Credential Manager
+- **Networking:** OkHttp
+
+---
+
+## Download & Build APK
+
+### GitHub Actions (Automatic APK Build)
+1. Open the **Actions** tab in this repository.
+2. Select the latest **Build RelayPulse Android APK** workflow run.
+3. Download the **RelayPulse-debug-apk** artifact and install it on your Android device.
+
+### Local Build
+```bash
+if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
+  base64 -d debug.keystore.base64 > debug.keystore
+fi
+chmod +x gradlew
+./gradlew :app:assembleDebug
+```
+The compiled APK will be output to:
+`app/build/outputs/apk/debug/app-debug.apk`
+
+---
+
+## Author
+
+Developed and maintained by **Zenkai**.

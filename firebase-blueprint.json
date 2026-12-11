@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "PlatformConnection": {
+      "title": "PlatformConnection",
+      "description": "Connected Instagram, TikTok, Snapchat, or custom relay platform account owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "platformType": { "type": "string", "enum": ["INSTAGRAM", "TIKTOK", "SNAPCHAT", "WEBHOOK"] },
+        "connectionMode": { "type": "string", "enum": ["WEB_SESSION", "API_TOKEN", "WEBHOOK_RELAY", "DEVICE_NOTIFICATIONS"] },
+        "label": { "type": "string", "description": "Display name for this platform account." },
+        "credentialToken": { "type": "string", "description": "Graph/Business API token or Relay Webhook URL (empty for Device Notification mode)." },
+        "secondaryConfig": { "type": "string", "description": "Optional account ID, IG business ID, or package target." },
+        "connectedHandle": { "type": "string", "description": "Verified account handle or mode label." },
+        "active": { "type": "boolean", "description": "Whether this connector is active." },
+        "lastSyncedAtEpochMs": { "type": "integer", "description": "Epoch millis of last sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "platformType", "connectionMode", "label", "credentialToken", "secondaryConfig", "connectedHandle", "active", "lastSyncedAtEpochMs", "createdAt", "updatedAt"]
+    },
+    "ChatTarget": {
+      "title": "ChatTarget",
+      "description": "A direct message person or group chat across Instagram, TikTok, Snapchat, or relay bridge with 8-hour automation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "platformId": { "type": "string", "description": "Document ID of the parent PlatformConnection." },
+        "platformType": { "type": "string", "enum": ["INSTAGRAM", "TIKTOK", "SNAPCHAT", "WEBHOOK"] },
+        "externalChatId": { "type": "string", "description": "Platform-native thread, recipient, or notification key." },
+        "title": { "type": "string", "description": "Person or group display name." },
+        "chatType": { "type": "string", "enum": ["PERSON", "GROUP"] },
+        "handleOrSubtitle": { "type": "string", "description": "Handle, thread tag, or source description." },
+        "lastMessagePreview": { "type": "string", "description": "Preview of last seen or sent message." },
+        "autoSendEnabled": { "type": "boolean", "description": "True when marked for recurring automated messaging." },
+        "messageTemplate": { "type": "string", "description": "Automated message template." },
+        "intervalHours": { "type": "integer", "description": "Repeat interval in hours (default 8)." },
+        "lastSentStatus": { "type": "string", "enum": ["NEVER", "SENT", "REMINDER", "FAILED"] },
+        "lastSentEpochMs": { "type": "integer", "description": "Epoch millis of last automated or manual send." },
+        "nextSendEpochMs": { "type": "integer", "description": "Epoch millis when next automated send is due." },
+        "totalSentCount": { "type": "integer", "description": "Total messages dispatched to this target." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "platformId", "platformType", "externalChatId", "title", "chatType", "handleOrSubtitle", "lastMessagePreview", "autoSendEnabled", "messageTemplate", "intervalHours", "lastSentStatus", "lastSentEpochMs", "nextSendEpochMs", "totalSentCount", "createdAt", "updatedAt"]
+    },
+    "DeliveryLog": {
+      "title": "DeliveryLog",
+      "description": "Immutable delivery audit entry for manual and 8-hour scheduled dispatches.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "chatId": { "type": "string", "description": "Document ID of the target ChatTarget." },
+        "chatTitle": { "type": "string", "description": "Target name at send time." },
+        "platformType": { "type": "string", "enum": ["INSTAGRAM", "TIKTOK", "SNAPCHAT", "WEBHOOK"] },
+        "chatType": { "type": "string", "enum": ["PERSON", "GROUP"] },
+        "messageBody": { "type": "string", "description": "Rendered text dispatched." },
+        "status": { "type": "string", "enum": ["SENT", "REMINDER", "FAILED"] },
+        "detailMessage": { "type": "string", "description": "HTTP response summary, reminder note, or error reason." },
+        "triggerType": { "type": "string", "enum": ["AUTO_8H", "MANUAL"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "chatId", "chatTitle", "platformType", "chatType", "messageBody", "status", "detailMessage", "triggerType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/platforms/{platformId}": {
+      "schema": { "$ref": "#/entities/PlatformConnection" },
+      "description": "User's connected Instagram, TikTok, Snapchat, and webhook platforms."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatTarget" },
+      "description": "User's DM person and group targets with 8-hour automation configuration."
+    },
+    "/users/{userId}/deliveryLogs/{logId}": {
+      "schema": { "$ref": "#/entities/DeliveryLog" },
+      "description": "User's automated and manual message delivery logs."
+    }
+  }
+}

@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlatformType(p) {
+      return p is string && p in ['INSTAGRAM', 'TIKTOK', 'SNAPCHAT', 'WEBHOOK'];
+    }
+
+    function isValidConnectionMode(m) {
+      return m is string && m in ['WEB_SESSION', 'API_TOKEN', 'WEBHOOK_RELAY', 'DEVICE_NOTIFICATIONS'];
+    }
+
+    function isValidChatType(t) {
+      return t is string && t in ['PERSON', 'GROUP'];
+    }
+
+    function isValidSentStatus(s) {
+      return s is string && s in ['NEVER', 'SENT', 'REMINDER', 'FAILED'];
+    }
+
+    function isValidPlatformConnection(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidPlatformType(data.platformType) &&
+             isValidConnectionMode(data.connectionMode) &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             data.credentialToken is string && data.credentialToken.size() <= 1000 &&
+             data.secondaryConfig is string && data.secondaryConfig.size() <= 500 &&
+             data.connectedHandle is string && data.connectedHandle.size() <= 120 &&
+             data.active is bool &&
+             data.lastSyncedAtEpochMs is int && data.lastSyncedAtEpochMs >= 0;
+    }
+
+    function isValidChatTarget(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.platformId) &&
+             isValidPlatformType(data.platformType) &&
+             data.externalChatId is string && data.externalChatId.size() >= 1 && data.externalChatId.size() <= 200 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             isValidChatType(data.chatType) &&
+             data.handleOrSubtitle is string && data.handleOrSubtitle.size() <= 120 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 500 &&
+             data.autoSendEnabled is bool &&
+             data.messageTemplate is string && data.messageTemplate.size() <= 2000 &&
+             data.intervalHours is int && data.intervalHours >= 1 && data.intervalHours <= 168 &&
+             isValidSentStatus(data.lastSentStatus) &&
+             data.lastSentEpochMs is int && data.lastSentEpochMs >= 0 &&
+             data.nextSendEpochMs is int && data.nextSendEpochMs >= 0 &&
+             data.totalSentCount is int && data.totalSentCount >= 0;
+    }
+
+    function isValidDeliveryLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.chatId) &&
+             data.chatTitle is string && data.chatTitle.size() >= 1 && data.chatTitle.size() <= 120 &&
+             isValidPlatformType(data.platformType) &&
+             isValidChatType(data.chatType) &&
+             data.messageBody is string && data.messageBody.size() >= 1 && data.messageBody.size() <= 2000 &&
+             data.status is string && data.status in ['SENT', 'REMINDER', 'FAILED'] &&
+             data.detailMessage is string && data.detailMessage.size() <= 500 &&
+             data.triggerType is string && data.triggerType in ['AUTO_8H', 'MANUAL'];
+    }
+
+    match /users/{userId}/platforms/{platformId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(platformId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(platformId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'platformType', 'connectionMode', 'label',
+                         'credentialToken', 'secondaryConfig', 'connectedHandle',
+                         'active', 'lastSyncedAtEpochMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'platformType', 'connectionMode', 'label',
+                         'credentialToken', 'secondaryConfig', 'connectedHandle',
+                         'active', 'lastSyncedAtEpochMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlatformConnection(incoming(), userId) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(platformId) &&
+                       isValidPlatformConnection(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().platformType == existing().platformType &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'connectionMode', 'label', 'credentialToken', 'secondaryConfig',
+                           'connectedHandle', 'active', 'lastSyncedAtEpochMs', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(platformId);
+    }
+
+    match /users/{userId}/chats/{chatId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(chatId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'platformId', 'platformType', 'externalChatId',
+                         'title', 'chatType', 'handleOrSubtitle', 'lastMessagePreview',
+                         'autoSendEnabled', 'messageTemplate', 'intervalHours',
+                         'lastSentStatus', 'lastSentEpochMs', 'nextSendEpochMs',
+                         'totalSentCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'platformId', 'platformType', 'externalChatId',
+                         'title', 'chatType', 'handleOrSubtitle', 'lastMessagePreview',
+                         'autoSendEnabled', 'messageTemplate', 'intervalHours',
+                         'lastSentStatus', 'lastSentEpochMs', 'nextSendEpochMs',
+                         'totalSentCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidChatTarget(incoming(), userId) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       exists(/databases/$(database)/documents/users/$(userId)/platforms/$(incoming().platformId));
+
+      allow update: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       isValidChatTarget(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().platformId == existing().platformId &&
+                       incoming().platformType == existing().platformType &&
+                       incoming().externalChatId == existing().externalChatId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'chatType', 'handleOrSubtitle', 'lastMessagePreview',
+                           'autoSendEnabled', 'messageTemplate', 'intervalHours',
+                           'nextSendEpochMs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'lastMessagePreview', 'lastSentStatus', 'lastSentEpochMs',
+                           'nextSendEpochMs', 'totalSentCount', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(chatId);
+    }
+
+    match /users/{userId}/deliveryLogs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'chatId', 'chatTitle', 'platformType',
+                         'chatType', 'messageBody', 'status', 'detailMessage',
+                         'triggerType', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'chatId', 'chatTitle', 'platformType',
+                         'chatType', 'messageBody', 'status', 'detailMessage',
+                         'triggerType', 'createdAt'
+                       ]) &&
+                       isValidDeliveryLog(incoming(), userId) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}

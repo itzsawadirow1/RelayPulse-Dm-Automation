@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">RelayPulse</string>
+    <string name="notification_listener_label">جسر رسائل RelayPulse</string>
+    <string name="sign_in_with_google">تسجيل الدخول بحساب Google</string>
+    <string name="auth_title">RelayPulse</string>
+    <string name="auth_subtitle">سجّل دخولك وادخل لحساب تيك توك وإنستغرام وسناب شات، وتصفح رسائل DM والقروبات وأرسل رسالة تلقائية كل 8 ساعات.</string>
+    <string name="nav_inbox">المحادثات</string>
+    <string name="nav_automations">كل 8 ساعات</string>
+    <string name="nav_platforms">الحسابات</string>
+    <string name="nav_logs">السجل</string>
+</resources>
