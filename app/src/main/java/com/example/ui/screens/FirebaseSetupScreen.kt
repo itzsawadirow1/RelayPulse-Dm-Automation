@@ -105,6 +105,11 @@ fun FirebaseSetupScreen() {
                         title = "أعِد بناء التطبيق",
                         detail = "شغّل ./gradlew :app:assembleDebug وثبّت ملف app-debug.apk الناتج. لا تضع مفاتيح خاصة داخل التطبيق.",
                     )
+                    SetupStep(
+                        icon = Icons.Rounded.Security,
+                        title = "تسجيل دخول Google",
+                        detail = "لنسخة APK المنشورة، أضف بصمة SHA-1 لمفتاح التوقيع إلى إعدادات تطبيق Android في Firebase، ثم نزّل google-services.json المحدّث.",
+                    )
                 }
             }
         }
