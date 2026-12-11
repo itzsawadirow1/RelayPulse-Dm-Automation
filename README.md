@@ -36,10 +36,9 @@ RelayPulse is a native Android application built with Kotlin and Jetpack Compose
 
 ## Download & Build APK
 
-### GitHub Actions (Automatic APK Build)
-1. Open the **Actions** tab in this repository.
-2. Select the latest **Build RelayPulse Android APK** workflow run.
-3. Download the **RelayPulse-debug-apk** artifact and install it on your Android device.
+### Direct Download (GitHub Releases)
+1. Open the **Releases** section on the right side of this repository (or open the **Actions** tab -> **Build RelayPulse Android APK**).
+2. Download **`RelayPulse.apk`** and install it on your Android device.
 
 ### Local Build
 ```bash

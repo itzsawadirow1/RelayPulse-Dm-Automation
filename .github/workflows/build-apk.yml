@@ -2,8 +2,10 @@ name: Build RelayPulse Android APK
 
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -12,11 +14,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Restore debug keystore
         run: |
@@ -30,8 +35,19 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug
 
+      - name: Prepare APK filename
+        run: cp app/build/outputs/apk/debug/app-debug.apk RelayPulse.apk
+
       - name: Upload RelayPulse APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RelayPulse-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: RelayPulse-APK
+          path: RelayPulse.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: RelayPulse APK (Latest Build)
+          body: Official Android APK build of RelayPulse by Zenkai.
+          files: RelayPulse.apk
