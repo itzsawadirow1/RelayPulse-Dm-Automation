@@ -49,6 +49,10 @@ object GoogleAuthHelper {
             onUnauthenticated()
             return
         }
+        if (clientId.isBlank()) {
+            onUnauthenticated()
+            return
+        }
         val activity = context.findActivity() ?: context
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
@@ -88,6 +92,10 @@ object GoogleAuthHelper {
             context.getString(R.string.default_web_client_id)
         } catch (_: Exception) {
             onAuthError("إعداد تسجيل الدخول غير مكتمل (default_web_client_id)")
+            return
+        }
+        if (clientId.isBlank()) {
+            onAuthError("إعداد تسجيل الدخول غير مكتمل")
             return
         }
         val activity = context.findActivity()
