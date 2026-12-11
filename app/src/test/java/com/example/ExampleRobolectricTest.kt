@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,10 +22,10 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `app can detect missing Firebase configuration without crashing`() {
+  fun `app initializes Firebase from the bundled configuration`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     FirebaseApp.getApps(context).forEach(FirebaseApp::delete)
 
-    assertFalse(initializeFirebaseIfConfigured(context))
+    assertTrue(initializeFirebaseIfConfigured(context))
   }
 }

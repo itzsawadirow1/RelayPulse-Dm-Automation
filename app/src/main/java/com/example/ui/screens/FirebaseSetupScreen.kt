@@ -98,7 +98,7 @@ fun FirebaseSetupScreen() {
                     SetupStep(
                         icon = Icons.Rounded.Key,
                         title = "فعّل الخدمات المطلوبة",
-                        detail = "استخدم رقم الحزمة com.zenkai.relaypulse، وفعّل Google ضمن Firebase Authentication وأنشئ قاعدة Cloud Firestore.",
+                        detail = "استخدم رقم الحزمة com.aistudio.relaypulse.vqnmzk، وفعّل Google ضمن Firebase Authentication وأنشئ قاعدة Cloud Firestore.",
                     )
                     SetupStep(
                         icon = Icons.Rounded.Security,
