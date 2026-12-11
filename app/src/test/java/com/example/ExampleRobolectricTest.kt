@@ -2,7 +2,9 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.FirebaseApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +18,14 @@ class ExampleRobolectricTest {
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    assertEquals("My Application", appName)
+    assertEquals("RelayPulse", appName)
+  }
+
+  @Test
+  fun `app can detect missing Firebase configuration without crashing`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    FirebaseApp.getApps(context).forEach(FirebaseApp::delete)
+
+    assertFalse(initializeFirebaseIfConfigured(context))
   }
 }

@@ -2,6 +2,11 @@ name: Build RelayPulse Android APK
 
 on:
   push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -49,7 +54,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
       - name: Prepare APK filename
         run: cp app/build/outputs/apk/debug/app-debug.apk RelayPulse.apk
@@ -66,6 +71,7 @@ jobs:
             RelayPulse-Source.zip
 
       - name: Publish APK to GitHub Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

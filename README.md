@@ -61,3 +61,6 @@ git archive --format=zip --prefix=RelayPulse/ HEAD -o RelayPulse-Source.zip
 
 Google Sign-In and cloud sync require valid Firebase project configuration; the included APK build does not replace those credentials.
 
+### Configure Firebase
+Before building an APK for use, download `google-services.json` from your Firebase project and place it in `app/`, next to `app/build.gradle.kts`. Register the Android app with package name `com.zenkai.relaypulse`, enable Google as a Firebase Authentication provider, and create a Cloud Firestore database. Do not commit this configuration file. Without it, the app now opens a setup screen instead of crashing; sign-in, cloud sync, and messaging tools remain unavailable until a configured APK is built.
+

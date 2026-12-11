@@ -77,6 +77,7 @@ import com.example.model.UiState
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.AutomationsScreen
 import com.example.ui.screens.ChatDetailScreen
+import com.example.ui.screens.FirebaseSetupScreen
 import com.example.ui.screens.InboxScreen
 import com.example.ui.screens.LogsAndAccountScreen
 import com.example.ui.screens.PlatformWebPortalScreen
@@ -85,6 +86,7 @@ import com.example.ui.theme.RelayPulseTheme
 import com.example.viewmodel.RelayViewModel
 import com.example.worker.PulseNotificationHelper
 import com.example.worker.ScheduledPulseWorker
+import com.google.firebase.FirebaseApp
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -138,10 +140,12 @@ private val topLevelDestinations = listOf(
 
 class MainActivity : ComponentActivity() {
     private var pendingAutoDispatch by mutableStateOf<Pair<String, String?>?>(null)
+    private var firebaseConfigured by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        firebaseConfigured = initializeFirebaseIfConfigured(this)
         PulseNotificationHelper.ensureChannel(this)
         extractDispatchExtra(intent)
         setContent {
@@ -151,17 +155,21 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = AppThemeMode.DARK)
 
             RelayPulseTheme(themeMode = themeMode) {
-                RelayPulseApp(
-                    themeMode = themeMode,
-                    onSelectThemeMode = { mode ->
-                        scope.launch { ThemePreferences.setThemeMode(appContext, mode) }
-                    },
-                    onCycleThemeMode = {
-                        scope.launch { ThemePreferences.setThemeMode(appContext, themeMode.next()) }
-                    },
-                    pendingAutoDispatch = pendingAutoDispatch,
-                    onConsumeAutoDispatch = { pendingAutoDispatch = null },
-                )
+                if (firebaseConfigured) {
+                    RelayPulseApp(
+                        themeMode = themeMode,
+                        onSelectThemeMode = { mode ->
+                            scope.launch { ThemePreferences.setThemeMode(appContext, mode) }
+                        },
+                        onCycleThemeMode = {
+                            scope.launch { ThemePreferences.setThemeMode(appContext, themeMode.next()) }
+                        },
+                        pendingAutoDispatch = pendingAutoDispatch,
+                        onConsumeAutoDispatch = { pendingAutoDispatch = null },
+                    )
+                } else {
+                    FirebaseSetupScreen()
+                }
             }
         }
     }
@@ -178,6 +186,13 @@ class MainActivity : ComponentActivity() {
             pendingAutoDispatch = chatId to msg
         }
     }
+}
+
+internal fun initializeFirebaseIfConfigured(context: android.content.Context): Boolean {
+    val defaultAppExists = FirebaseApp.getApps(context)
+        .any { it.name == FirebaseApp.DEFAULT_APP_NAME }
+    return defaultAppExists ||
+        FirebaseApp.initializeApp(context)?.name == FirebaseApp.DEFAULT_APP_NAME
 }
 
 @Composable
