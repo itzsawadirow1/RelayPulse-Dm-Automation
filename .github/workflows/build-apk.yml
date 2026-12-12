@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/firebase-startup-and-ci
   pull_request:
     branches:
       - main
