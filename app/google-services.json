@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "507563246333-r6iegipdov9tbk60hg8tjil5mnkk2aj2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.relaypulse.vqnmzk",
+            "certificate_hash": "2d553665c96063e0e159d2010aa20db005d9c553"
+          }
+        },
+        {
           "client_id": "507563246333-ad6sitgslilms58l43vhvv0osjgtpssr.apps.googleusercontent.com",
           "client_type": 3
         }
