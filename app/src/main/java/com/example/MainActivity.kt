@@ -54,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,14 +79,18 @@ import com.example.model.UiState
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.AutomationsScreen
 import com.example.ui.screens.ChatDetailScreen
+import com.example.ui.screens.FirebaseSetupScreen
 import com.example.ui.screens.InboxScreen
 import com.example.ui.screens.LogsAndAccountScreen
 import com.example.ui.screens.PlatformWebPortalScreen
 import com.example.ui.screens.PlatformsScreen
+import com.example.ui.screens.StartupLoadingScreen
+import com.example.ui.screens.GuestModeScreen
 import com.example.ui.theme.RelayPulseTheme
 import com.example.viewmodel.RelayViewModel
 import com.example.worker.PulseNotificationHelper
 import com.example.worker.ScheduledPulseWorker
+import com.google.firebase.FirebaseApp
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -138,10 +144,13 @@ private val topLevelDestinations = listOf(
 
 class MainActivity : ComponentActivity() {
     private var pendingAutoDispatch by mutableStateOf<Pair<String, String?>?>(null)
+    private var firebaseConfigured by mutableStateOf(false)
+    private var guestMode by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        firebaseConfigured = initializeFirebaseIfConfigured(this)
         PulseNotificationHelper.ensureChannel(this)
         extractDispatchExtra(intent)
         setContent {
@@ -151,17 +160,30 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = AppThemeMode.DARK)
 
             RelayPulseTheme(themeMode = themeMode) {
-                RelayPulseApp(
-                    themeMode = themeMode,
-                    onSelectThemeMode = { mode ->
-                        scope.launch { ThemePreferences.setThemeMode(appContext, mode) }
-                    },
-                    onCycleThemeMode = {
-                        scope.launch { ThemePreferences.setThemeMode(appContext, themeMode.next()) }
-                    },
-                    pendingAutoDispatch = pendingAutoDispatch,
-                    onConsumeAutoDispatch = { pendingAutoDispatch = null },
-                )
+                if (guestMode) {
+                    GuestModeScreen(
+                        onExitGuestMode = { guestMode = false },
+                    )
+                } else if (firebaseConfigured) {
+                    RelayPulseApp(
+                        themeMode = themeMode,
+                        onSelectThemeMode = { mode ->
+                            scope.launch { ThemePreferences.setThemeMode(appContext, mode) }
+                        },
+                        onCycleThemeMode = {
+                            scope.launch { ThemePreferences.setThemeMode(appContext, themeMode.next()) }
+                        },
+                        pendingAutoDispatch = pendingAutoDispatch,
+                        onConsumeAutoDispatch = { pendingAutoDispatch = null },
+                        onEnterGuestMode = { guestMode = true },
+                        guestMode = guestMode,
+                        onExitGuestMode = { guestMode = false },
+                    )
+                } else {
+                    FirebaseSetupScreen(
+                        onContinueOffline = { guestMode = true },
+                    )
+                }
             }
         }
     }
@@ -180,6 +202,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+internal fun initializeFirebaseIfConfigured(context: android.content.Context): Boolean {
+    return try {
+        val defaultAppExists = FirebaseApp.getApps(context)
+            .any { it.name == FirebaseApp.DEFAULT_APP_NAME }
+        defaultAppExists ||
+            FirebaseApp.initializeApp(context)?.name == FirebaseApp.DEFAULT_APP_NAME
+    } catch (_: IllegalStateException) {
+        false
+    } catch (_: Exception) {
+        false
+    }
+}
+
 @Composable
 fun RelayPulseApp(
     themeMode: AppThemeMode,
@@ -187,40 +222,56 @@ fun RelayPulseApp(
     onCycleThemeMode: () -> Unit,
     pendingAutoDispatch: Pair<String, String?>?,
     onConsumeAutoDispatch: () -> Unit,
+    onEnterGuestMode: () -> Unit,
+    guestMode: Boolean = false,
+    onExitGuestMode: () -> Unit = {},
 ) {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    if (guestMode) {
+        GuestModeScreen(onExitGuestMode = onExitGuestMode)
+        return
     }
 
-    AnimatedContent(
-        targetState = currentUser,
-        transitionSpec = {
-            (fadeIn(tween(380)) + scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
-                .togetherWith(fadeOut(tween(240)))
-        },
-        label = "auth_root_transition",
-    ) { user ->
-        if (user == null) {
-            AuthScreen(
-                themeMode = themeMode,
-                onCycleTheme = onCycleThemeMode,
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-            )
-        } else {
-            key(user.uid) {
-                AuthenticatedRelayShell(
-                    currentUser = user,
+    val auth = Firebase.auth
+    var currentUser by remember(auth) { mutableStateOf(auth.currentUser) }
+    var authStateResolved by remember(auth) { mutableStateOf(false) }
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { authState ->
+            currentUser = authState.currentUser
+            authStateResolved = true
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    if (!authStateResolved) {
+        StartupLoadingScreen()
+    } else {
+        AnimatedContent(
+            targetState = currentUser,
+            transitionSpec = {
+                (fadeIn(tween(380)) + scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                    .togetherWith(fadeOut(tween(240)))
+            },
+            label = "auth_root_transition",
+        ) { user ->
+            if (user == null) {
+                AuthScreen(
                     themeMode = themeMode,
-                    onSelectThemeMode = onSelectThemeMode,
-                    onCycleThemeMode = onCycleThemeMode,
-                    pendingAutoDispatch = pendingAutoDispatch,
-                    onConsumeAutoDispatch = onConsumeAutoDispatch,
+                    onCycleTheme = onCycleThemeMode,
+                    onAuthSuccess = { currentUser = auth.currentUser },
+                    onContinueAsGuest = onEnterGuestMode,
                 )
+            } else {
+                key(user.uid) {
+                    AuthenticatedRelayShell(
+                        currentUser = user,
+                        themeMode = themeMode,
+                        onSelectThemeMode = onSelectThemeMode,
+                        onCycleThemeMode = onCycleThemeMode,
+                        pendingAutoDispatch = pendingAutoDispatch,
+                        onConsumeAutoDispatch = onConsumeAutoDispatch,
+                    )
+                }
             }
         }
     }
@@ -238,6 +289,7 @@ private fun AuthenticatedRelayShell(
     onConsumeAutoDispatch: () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -262,6 +314,8 @@ private fun AuthenticatedRelayShell(
     val isBusy by viewModel.busy.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val webPortalRequest by viewModel.webPortalRequest.collectAsStateWithLifecycle()
+    val isOnline by com.example.data.NetworkMonitor.observe(appContext)
+        .collectAsStateWithLifecycle(initialValue = com.example.data.NetworkMonitor.isCurrentlyOnline(appContext))
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
@@ -269,6 +323,12 @@ private fun AuthenticatedRelayShell(
         if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearBanner()
+        }
+    }
+
+    LaunchedEffect(isOnline) {
+        if (!isOnline) {
+            snackbarHostState.showSnackbar("لا يوجد اتصال بالإنترنت — سيتم استئناف العمليات عند عودة الشبكة")
         }
     }
 
@@ -382,6 +442,7 @@ private fun AuthenticatedRelayShell(
                                         NavigationBarItem(
                                             selected = selected,
                                             onClick = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 navController.navigate(dest.route) {
                                                     popUpTo(ROUTE_INBOX) { saveState = true }
                                                     launchSingleTop = true
@@ -421,6 +482,7 @@ private fun AuthenticatedRelayShell(
                                         NavigationRailItem(
                                             selected = selected,
                                             onClick = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 navController.navigate(dest.route) {
                                                     popUpTo(ROUTE_INBOX) { saveState = true }
                                                     launchSingleTop = true
@@ -520,6 +582,9 @@ private fun AuthenticatedRelayShell(
                                             onRunAllPulsesNow = {
                                                 viewModel.runAllDueOrActiveNow(appContext, forceAllActive = true)
                                             },
+                                            onSetAllAutomation = { enabled ->
+                                                viewModel.setAllChatAutomation(enabled, appContext)
+                                            },
                                         )
                                     }
 
@@ -533,6 +598,7 @@ private fun AuthenticatedRelayShell(
                                             },
                                             onEnableAllBridges = { viewModel.enableDeviceBridgeForAllPlatforms() },
                                             onTogglePlatformActive = { plat -> viewModel.togglePlatformActive(plat) },
+                                            onSetPrimaryPlatform = { id -> viewModel.setPrimaryPlatform(id) },
                                             onDeletePlatform = { id -> viewModel.deletePlatform(id) },
                                         )
                                     }
@@ -550,6 +616,10 @@ private fun AuthenticatedRelayShell(
                                                     scope = scope,
                                                 )
                                             },
+                                            onDeleteCloudData = {
+                                                viewModel.deleteAllUserData()
+                                            },
+                                            onClearLogs = { viewModel.clearDeliveryLogs() },
                                         )
                                     }
                                 }

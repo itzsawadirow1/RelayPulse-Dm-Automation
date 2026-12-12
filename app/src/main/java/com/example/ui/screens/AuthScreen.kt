@@ -41,6 +41,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +79,7 @@ fun AuthScreen(
     themeMode: AppThemeMode,
     onCycleTheme: () -> Unit,
     onAuthSuccess: () -> Unit,
+    onContinueAsGuest: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -245,7 +247,7 @@ fun AuthScreen(
             }
 
             Column(modifier = Modifier.padding(top = 20.dp)) {
-                if (!errorMessage.isNullOrBlank()) {
+                errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -254,7 +256,7 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
                     ) {
                         Text(
-                            text = errorMessage!!,
+                            text = message,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(12.dp),
@@ -307,6 +309,21 @@ fun AuthScreen(
                             fontWeight = FontWeight.Bold,
                         )
                     }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onContinueAsGuest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("continue_as_guest_button"),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Text(
+                        text = "المتابعة بدون حساب",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }

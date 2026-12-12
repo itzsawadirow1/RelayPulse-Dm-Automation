@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
@@ -233,6 +234,29 @@ fun PlatformWebPortalScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = {
+                            CrossPlatformMessagingClient.clearWebSession(platformType)
+                            loadErrorMessage = null
+                            isLoggedIn = false
+                            sessionSavedNotified = false
+                            portalHint = "تم تسجيل الخروج من جلسة ${platformType.displayName}. سجّل الحساب الذي تريد استخدامه."
+                            useDesktopMode = false
+                            currentUrl = platformType.loginUrl
+                            webViewRef?.apply {
+                                settings.userAgentString = MOBILE_CHROME_UA
+                                CookieManager.getInstance().removeAllCookies(null)
+                                CookieManager.getInstance().flush()
+                                loadUrl(platformType.loginUrl)
+                            }
+                        },
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Logout,
+                            contentDescription = "تسجيل خروج وتبديل الحساب",
+                        )
+                    }
                     IconButton(
                         onClick = {
                             val nextDesktop = !useDesktopMode

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -194,6 +196,7 @@ fun ChatDetailScreen(
                         )
                     }
                 }
+
             }
 
             Card(
@@ -285,6 +288,7 @@ fun ChatDetailScreen(
                         Text("حفظ الجدولة (كل $intervalHours ساعات)")
                     }
                 }
+
             }
 
             Card(
@@ -346,7 +350,13 @@ fun LogsAndAccountScreen(
     themeMode: AppThemeMode,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSignOut: () -> Unit,
+    onDeleteCloudData: (() -> Unit)? = null,
+    onClearLogs: () -> Unit = {},
 ) {
+    var showDeleteDataDialog by remember { mutableStateOf(false) }
+    var showClearLogsDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -406,6 +416,83 @@ fun LogsAndAccountScreen(
         }
 
         item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "إدارة سجل الإرسال",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "صدّر آخر السجلات أو امسحها من الحساب السحابي.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val logs = (logsState as? UiState.Success)?.data.orEmpty()
+                                val csv = buildString {
+                                    append("chat,platform,chat_type,status,trigger,message,detail,time\n")
+                                    logs.forEach { log ->
+                                        fun csvText(value: String): String =
+                                            "\"${value.replace("\"", "\"\"").replace("\n", " ")}\""
+                                        append(csvText(log.chatTitle))
+                                        append(",")
+                                        append(csvText(log.platformEnum().displayName))
+                                        append(",")
+                                        append(csvText(log.chatTypeEnum().displayName))
+                                        append(",")
+                                        append(csvText(log.statusEnum().displayName))
+                                        append(",")
+                                        append(csvText(log.triggerEnum().displayName))
+                                        append(",")
+                                        append(csvText(log.messageBody))
+                                        append(",")
+                                        append(csvText(log.detailMessage))
+                                        append(",")
+                                        append(csvText(formatTimestamp(log.createdAt?.toDate()?.time ?: 0L)))
+                                        append("\n")
+                                    }
+                                }
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/csv"
+                                    putExtra(Intent.EXTRA_SUBJECT, "RelayPulse delivery logs")
+                                    putExtra(Intent.EXTRA_TEXT, csv)
+                                }
+                                context.startActivity(
+                                    Intent.createChooser(shareIntent, "تصدير سجل الإرسال"),
+                                )
+                            },
+                            enabled = (logsState as? UiState.Success)?.data?.isNotEmpty() == true,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("تصدير CSV")
+                        }
+                        OutlinedButton(
+                            onClick = { showClearLogsDialog = true },
+                            enabled = (logsState as? UiState.Success)?.data?.isNotEmpty() == true,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("مسح السجل")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             Column {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -417,6 +504,48 @@ fun LogsAndAccountScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        if (onDeleteCloudData != null) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "حذف بيانات RelayPulse السحابية",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Text(
+                            text = "يحذف المنصات والمحادثات والسجل المرتبط بحسابك حاليًا. لا يحذف حساب Google أو حسابات المنصات الخارجية.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        OutlinedButton(
+                            onClick = { showDeleteDataDialog = true },
+                            modifier = Modifier.testTag("delete_cloud_data_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "حذف البيانات",
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -467,6 +596,54 @@ fun LogsAndAccountScreen(
                 }
             }
         }
+    }
+
+    if (showClearLogsDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearLogsDialog = false },
+            title = { Text("مسح سجل الإرسال؟") },
+            text = { Text("سيتم حذف جميع سجلات الإرسال السحابية بدون حذف المحادثات أو المنصات.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearLogsDialog = false
+                        onClearLogs()
+                    },
+                ) {
+                    Text("مسح السجل")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showClearLogsDialog = false }) {
+                    Text("إلغاء")
+                }
+            },
+        )
+    }
+
+    if (showDeleteDataDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDataDialog = false },
+            title = { Text("حذف بيانات التطبيق؟") },
+            text = {
+                Text("سيتم حذف المنصات والمحادثات وسجل الإرسال السحابي نهائيًا. لا يمكن التراجع عن هذه العملية.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteDataDialog = false
+                        onDeleteCloudData?.invoke()
+                    },
+                ) {
+                    Text("حذف نهائي")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showDeleteDataDialog = false }) {
+                    Text("إلغاء")
+                }
+            },
+        )
     }
 }
 

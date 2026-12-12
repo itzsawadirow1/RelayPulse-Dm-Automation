@@ -33,6 +33,8 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -75,6 +77,30 @@ enum class InboxFilter(val label: String) {
     PEOPLE("أشخاص"),
     GROUPS("قروبات"),
     AUTO_8H("مفعل كل 8 ساعات"),
+}
+
+@Composable
+private fun InboxMetric(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable
@@ -167,6 +193,41 @@ fun InboxScreen(
                             )
                         }
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val successChats = (chatsState as? UiState.Success)?.data.orEmpty()
+            val activeCount = successChats.count { it.autoSendEnabled }
+            val platformCount = successChats.map { it.platformType }.distinct().size
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InboxMetric(
+                        modifier = Modifier.weight(1f),
+                        value = successChats.size.toString(),
+                        label = "محادثة",
+                    )
+                    InboxMetric(
+                        modifier = Modifier.weight(1f),
+                        value = activeCount.toString(),
+                        label = "مجدولة",
+                    )
+                    InboxMetric(
+                        modifier = Modifier.weight(1f),
+                        value = platformCount.toString(),
+                        label = "منصة",
+                    )
                 }
             }
 
