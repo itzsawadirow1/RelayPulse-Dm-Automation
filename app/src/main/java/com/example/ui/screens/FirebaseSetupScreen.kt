@@ -29,13 +29,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun FirebaseSetupScreen() {
+fun FirebaseSetupScreen(
+    onContinueOffline: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val packageName = remember(context) { context.packageName }
+    val configResourceAvailable = remember(context) {
+        context.resources.getIdentifier(
+            "firebase_database_url",
+            "string",
+            packageName,
+        ) != 0
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -74,7 +88,11 @@ fun FirebaseSetupScreen() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "لم يتم العثور على إعداد Firebase. أضِف ملف إعداد المشروع ثم أنشئ نسخة APK جديدة لتفعيل تسجيل الدخول والمزامنة.",
+                text = if (configResourceAvailable) {
+                    "تم العثور على إعداد المشروع جزئيًا، لكن لا يمكن تشغيل Firebase حاليًا. راجع رقم الحزمة وقاعدة البيانات وإعادة بناء التطبيق."
+                } else {
+                    "لم يتم العثور على إعداد Firebase. أضِف ملف إعداد المشروع ثم أنشئ نسخة APK جديدة لتفعيل تسجيل الدخول والمزامنة."
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -111,6 +129,14 @@ fun FirebaseSetupScreen() {
                         detail = "لنسخة APK المنشورة، أضف بصمة SHA-1 لمفتاح التوقيع إلى إعدادات تطبيق Android في Firebase، ثم نزّل google-services.json المحدّث.",
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            androidx.compose.material3.OutlinedButton(
+                onClick = onContinueOffline,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("المتابعة بدون حساب وتصفح النسخة المحلية")
             }
         }
     }

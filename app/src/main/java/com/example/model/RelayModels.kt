@@ -66,6 +66,8 @@ enum class SentStatus(val displayName: String) {
     REMINDER("جاهز للإرسال"),
     FAILED("فشل الإرسال");
 
+    fun countsTowardSentTotal(): Boolean = this == SENT
+
     companion object {
         fun safeValueOf(raw: String?): SentStatus =
             entries.firstOrNull { it.name == raw } ?: NEVER
@@ -94,6 +96,7 @@ data class PlatformConnection(
     val secondaryConfig: String = "",
     val connectedHandle: String = "",
     val active: Boolean = true,
+    val isPrimary: Boolean = false,
     val lastSyncedAtEpochMs: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,

@@ -9,6 +9,7 @@ import com.example.model.PlatformConnection
 import com.example.model.PlatformType
 import com.example.model.SentStatus
 import com.example.service.DmNotificationListenerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -66,6 +67,35 @@ object CrossPlatformMessagingClient {
                 PlatformType.WEBHOOK -> false
             }
         }.getOrDefault(false)
+    }
+
+    fun clearWebSession(platformType: PlatformType? = null) {
+        runCatching {
+            val cookieManager = CookieManager.getInstance()
+            if (platformType == null) {
+                cookieManager.removeAllCookies(null)
+                cookieManager.flush()
+                return@runCatching
+            }
+            val domains = when (platformType) {
+                PlatformType.TIKTOK -> listOf("https://www.tiktok.com", "https://tiktok.com")
+                PlatformType.INSTAGRAM -> listOf("https://www.instagram.com", "https://instagram.com")
+                PlatformType.SNAPCHAT -> listOf(
+                    "https://web.snapchat.com",
+                    "https://accounts.snapchat.com",
+                )
+                PlatformType.WEBHOOK -> emptyList()
+            }
+            for (domain in domains) {
+                cookieManager.getCookie(domain)?.split(';')?.forEach { cookie ->
+                    val name = cookie.substringBefore('=').trim()
+                    if (name.isNotBlank()) {
+                        cookieManager.setCookie(domain, "$name=; Max-Age=-1")
+                    }
+                }
+            }
+            cookieManager.flush()
+        }
     }
 
     fun renderTemplate(template: String, target: ChatTarget): String {
@@ -157,6 +187,8 @@ object CrossPlatformMessagingClient {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -229,6 +261,8 @@ object CrossPlatformMessagingClient {
                 } else {
                     Result.success(emptyList())
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -344,6 +378,8 @@ object CrossPlatformMessagingClient {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             DispatchOutcome(
                 status = SentStatus.FAILED,

@@ -6,6 +6,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.BackoffPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -18,6 +19,7 @@ import com.example.model.TriggerType
 import com.example.network.CrossPlatformMessagingClient
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
@@ -36,7 +38,13 @@ class ScheduledPulseWorker(
         }
 
         // Refresh ID token silently before background Firestore calls
-        runCatching { currentUser.getIdToken(false).await() }
+        try {
+            currentUser.getIdToken(false).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not refresh the Firebase ID token before scheduled work", e)
+        }
 
         val forceRun = inputData.getBoolean(KEY_FORCE_RUN, false)
         val repository = RelayRepository(applicationContext)
@@ -102,6 +110,7 @@ class ScheduledPulseWorker(
 
             val request = PeriodicWorkRequestBuilder<ScheduledPulseWorker>(8L, TimeUnit.HOURS)
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.MINUTES)
                 .setInputData(workDataOf(KEY_USER_ID to userId, KEY_FORCE_RUN to false))
                 .build()
 
@@ -119,6 +128,7 @@ class ScheduledPulseWorker(
 
             val request = OneTimeWorkRequestBuilder<ScheduledPulseWorker>()
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.MINUTES)
                 .setInputData(workDataOf(KEY_USER_ID to userId, KEY_FORCE_RUN to forceAllActive))
                 .build()
 
@@ -131,6 +141,7 @@ class ScheduledPulseWorker(
 
         fun cancelScheduler(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_PERIODIC_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_IMMEDIATE_NAME)
         }
     }
 }

@@ -270,6 +270,44 @@ class RelayRepository(
         }
     }
 
+    suspend fun setPrimaryPlatform(platformId: String): Result<Unit> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/platforms/$platformId"
+        return try {
+            val uid = requireUserId()
+            require(platformId.isNotBlank()) { "Platform ID cannot be blank" }
+            val collection = db.collection("users").document(uid).collection("platforms")
+            val targetRef = collection.document(platformId)
+            docPath = targetRef.path
+            val targetSnap = targetRef.get().await()
+            if (!targetSnap.exists()) throw IllegalArgumentException("Platform account not found")
+            val targetPlatform = targetSnap.getString("platformType")
+                ?: throw IllegalArgumentException("Platform account type is missing")
+
+            val matching = collection
+                .whereEqualTo("platformType", targetPlatform)
+                .get()
+                .await()
+            val batch = db.batch()
+            for (doc in matching.documents) {
+                batch.update(
+                    doc.reference,
+                    mapOf(
+                        "isPrimary" to (doc.id == platformId),
+                        "active" to (doc.id == platformId),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
     suspend fun createOrUpdateChatTarget(
         platformId: String,
         platformType: PlatformType,
@@ -400,41 +438,39 @@ class RelayRepository(
             } else {
                 chat.nextSendEpochMs
             }
-            val newCount = if (status == SentStatus.SENT || status == SentStatus.REMINDER) {
-                chat.totalSentCount + 1L
-            } else {
-                chat.totalSentCount
-            }
 
             val chatRef = db.collection("users").document(uid).collection("chats").document(chat.id)
             docPath = chatRef.path
-            chatRef.update(
-                mapOf(
-                    "lastMessagePreview" to sentMessage.trim().take(500),
-                    "lastSentStatus" to status.name,
-                    "lastSentEpochMs" to now,
-                    "nextSendEpochMs" to nextEpoch.coerceAtLeast(0L),
-                    "totalSentCount" to newCount,
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                )
-            ).await()
-
             val logRef = db.collection("users").document(uid).collection("deliveryLogs").document()
             docPath = logRef.path
-            logRef.set(
-                mapOf(
-                    "userId" to uid,
-                    "chatId" to chat.id,
-                    "chatTitle" to chat.title.take(120).ifBlank { "Chat" },
-                    "platformType" to chat.platformType,
-                    "chatType" to chat.chatType,
-                    "messageBody" to sentMessage.trim().take(2000).ifBlank { "(empty)" },
-                    "status" to status.name,
-                    "detailMessage" to detailMessage.trim().take(500),
-                    "triggerType" to triggerType.name,
-                    "createdAt" to FieldValue.serverTimestamp(),
-                )
-            ).await()
+
+            val chatUpdates = buildMap<String, Any> {
+                put("lastMessagePreview", sentMessage.trim().take(500))
+                put("lastSentStatus", status.name)
+                put("lastSentEpochMs", now)
+                put("nextSendEpochMs", nextEpoch.coerceAtLeast(0L))
+                if (status.countsTowardSentTotal()) {
+                    put("totalSentCount", FieldValue.increment(1L))
+                }
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            val logEntry = mapOf(
+                "userId" to uid,
+                "chatId" to chat.id,
+                "chatTitle" to chat.title.take(120).ifBlank { "Chat" },
+                "platformType" to chat.platformType,
+                "chatType" to chat.chatType,
+                "messageBody" to sentMessage.trim().take(2000).ifBlank { "(empty)" },
+                "status" to status.name,
+                "detailMessage" to detailMessage.trim().take(500),
+                "triggerType" to triggerType.name,
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+            db.batch()
+                .update(chatRef, chatUpdates)
+                .set(logRef, logEntry)
+                .commit()
+                .await()
 
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -457,6 +493,83 @@ class RelayRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteAllUserData(): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val subcollections = listOf("platforms", "chats", "deliveryLogs")
+
+            for (name in subcollections) {
+                val documents = userRef.collection(name).get().await().documents
+                documents.chunked(400).forEach { chunk ->
+                    val batch = db.batch()
+                    chunk.forEach { snapshot -> batch.delete(snapshot.reference) }
+                    batch.commit().await()
+                }
+            }
+            userRef.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "users/${auth.currentUser?.uid ?: "unauthenticated"}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteDeliveryLogs(): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val logsRef = db.collection("users").document(uid).collection("deliveryLogs")
+            val documents = logsRef.get().await().documents
+            documents.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { snapshot -> batch.delete(snapshot.reference) }
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "users/${auth.currentUser?.uid ?: "unauthenticated"}/deliveryLogs")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun setAllChatAutomation(enabled: Boolean): Result<Int> {
+        return try {
+            val uid = requireUserId()
+            val chatsRef = db.collection("users").document(uid).collection("chats")
+            val documents = chatsRef.get().await().documents
+            val now = System.currentTimeMillis()
+            var updated = 0
+
+            documents.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { snapshot ->
+                    val interval = (snapshot.getLong("intervalHours") ?: 8L).coerceIn(1L, 168L)
+                    val nextSend = if (enabled) now + interval * 3_600_000L else 0L
+                    batch.update(
+                        snapshot.reference,
+                        mapOf(
+                            "autoSendEnabled" to enabled,
+                            "nextSendEpochMs" to nextSend,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                    updated++
+                }
+                batch.commit().await()
+            }
+            Result.success(updated)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "users/${auth.currentUser?.uid ?: "unauthenticated"}/chats")
             Result.failure(e)
         }
     }

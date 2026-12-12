@@ -28,4 +28,17 @@ class ExampleRobolectricTest {
 
     assertTrue(initializeFirebaseIfConfigured(context))
   }
+
+  @Test
+  fun `bundled Firebase configuration exposes a web client id`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val resourceId = context.resources.getIdentifier(
+      "default_web_client_id",
+      "string",
+      context.packageName,
+    )
+
+    assertTrue(resourceId != 0)
+    assertTrue(context.getString(resourceId).isNotBlank())
+  }
 }

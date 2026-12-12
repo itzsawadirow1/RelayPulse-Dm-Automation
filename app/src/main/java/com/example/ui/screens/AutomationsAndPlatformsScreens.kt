@@ -91,8 +91,10 @@ fun AutomationsScreen(
     onToggleAuto8h: (ChatTarget, Boolean) -> Unit,
     onSendNow: (ChatTarget) -> Unit,
     onRunAllPulsesNow: () -> Unit,
+    onSetAllAutomation: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    var showPauseAllDialog by remember { mutableStateOf(false) }
     var notifPermissionGranted by remember {
         mutableStateOf(PulseNotificationHelper.hasNotificationPermission(context))
     }
@@ -193,6 +195,49 @@ fun AutomationsScreen(
                         Text("تشغيل الآن")
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { showPauseAllDialog = true },
+                        enabled = activeChats.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("إيقاف الكل")
+                    }
+                    OutlinedButton(
+                        onClick = { onSetAllAutomation(true) },
+                        enabled = activeChats.size != chats.size,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("تفعيل الكل")
+                    }
+                }
+            }
+
+            if (showPauseAllDialog) {
+                AlertDialog(
+                    onDismissRequest = { showPauseAllDialog = false },
+                    title = { Text("إيقاف جميع الجدولة؟") },
+                    text = { Text("سيتم إيقاف الإرسال التلقائي لكل المحادثات. يمكنك تفعيلها مجددًا من هنا.") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showPauseAllDialog = false
+                                onSetAllAutomation(false)
+                            },
+                        ) {
+                            Text("إيقاف الكل")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showPauseAllDialog = false }) {
+                            Text("إلغاء")
+                        }
+                    },
+                )
             }
         }
 
@@ -299,6 +344,7 @@ fun PlatformsScreen(
     onConnectPlatform: (PlatformType, ConnectionMode, String, String, String) -> Unit,
     onEnableAllBridges: () -> Unit,
     onTogglePlatformActive: (PlatformConnection) -> Unit,
+    onSetPrimaryPlatform: (String) -> Unit,
     onDeletePlatform: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -491,6 +537,8 @@ fun PlatformsScreen(
                             Box(modifier = Modifier.animateItem()) {
                                 PlatformCard(
                                     platform = plat,
+                                    onOpenAccount = { onOpenWebLogin(plat.platformEnum()) },
+                                    onSetPrimary = { onSetPrimaryPlatform(plat.id) },
                                     onToggleActive = { onTogglePlatformActive(plat) },
                                     onDelete = { onDeletePlatform(plat.id) },
                                 )
@@ -517,6 +565,8 @@ fun PlatformsScreen(
 @Composable
 private fun PlatformCard(
     platform: PlatformConnection,
+    onOpenAccount: () -> Unit,
+    onSetPrimary: () -> Unit,
     onToggleActive: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -553,6 +603,30 @@ private fun PlatformCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenAccount,
+                        modifier = Modifier.testTag("open_platform_account_${platform.id}"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Login,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("فتح/تبديل")
+                    }
+                    OutlinedButton(
+                        onClick = onSetPrimary,
+                        enabled = !platform.isPrimary,
+                        modifier = Modifier.testTag("set_primary_platform_${platform.id}"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(if (platform.isPrimary) "الحساب الرئيسي" else "تعيين رئيسي")
+                    }
+                }
             }
             Switch(
                 checked = platform.active,

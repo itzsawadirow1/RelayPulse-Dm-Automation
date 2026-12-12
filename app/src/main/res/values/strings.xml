@@ -4,9 +4,10 @@
     <string name="sign_in_with_google">تسجيل الدخول بحساب Google</string>
     <string name="auth_title">RelayPulse</string>
     <string name="auth_subtitle">سجّل دخولك للوصول إلى تيك توك وإنستغرام وسناب شات، ثم أدِر المحادثات وجدولة الرسائل من مكان واحد.</string>
+    <string name="startup_loading_title">جارٍ تجهيز مساحة العمل</string>
+    <string name="startup_loading_subtitle">نجهّز حسابك ومحادثاتك بأمان…</string>
     <string name="nav_inbox">المحادثات</string>
     <string name="nav_automations">كل 8 ساعات</string>
     <string name="nav_platforms">الحسابات</string>
     <string name="nav_logs">السجل</string>
-    <string name="default_web_client_id" translatable="false"></string>
 </resources>

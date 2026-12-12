@@ -560,6 +560,22 @@ class RelayViewModel(
         }
     }
 
+    fun setPrimaryPlatform(platformId: String) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val result = repository.setPrimaryPlatform(platformId)
+                _statusBanner.value = if (result.isSuccess) {
+                    "تم تعيين الحساب كالحساب الرئيسي لهذه المنصة"
+                } else {
+                    result.exceptionOrNull()?.localizedMessage ?: "تعذر تعيين الحساب الرئيسي"
+                }
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
     fun deletePlatform(platformId: String) {
         viewModelScope.launch {
             repository.deletePlatformConnection(platformId)
@@ -569,6 +585,67 @@ class RelayViewModel(
     fun deleteChat(chatId: String) {
         viewModelScope.launch {
             repository.deleteChatTarget(chatId)
+        }
+    }
+
+    fun deleteAllUserData(onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val result = repository.deleteAllUserData()
+                if (result.isSuccess) {
+                    _statusBanner.value = "تم حذف بيانات RelayPulse السحابية"
+                } else {
+                    _statusBanner.value = result.exceptionOrNull()?.localizedMessage
+                        ?: "تعذر حذف بيانات RelayPulse"
+                }
+                onComplete(result.isSuccess)
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun clearDeliveryLogs() {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val result = repository.deleteDeliveryLogs()
+                _statusBanner.value = if (result.isSuccess) {
+                    "تم مسح سجل الإرسال"
+                } else {
+                    result.exceptionOrNull()?.localizedMessage ?: "تعذر مسح السجل"
+                }
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun setAllChatAutomation(enabled: Boolean, appContext: Context) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val result = repository.setAllChatAutomation(enabled)
+                if (result.isSuccess) {
+                    val count = result.getOrDefault(0)
+                    if (enabled) {
+                        ScheduledPulseWorker.enqueuePeriodicScheduler(appContext, currentUserId)
+                    } else {
+                        ScheduledPulseWorker.cancelScheduler(appContext)
+                    }
+                    _statusBanner.value = if (enabled) {
+                        "تم تفعيل الجدولة لـ $count محادثة"
+                    } else {
+                        "تم إيقاف الجدولة لجميع المحادثات"
+                    }
+                } else {
+                    _statusBanner.value = result.exceptionOrNull()?.localizedMessage
+                        ?: "تعذر تحديث الجدولة العامة"
+                }
+            } finally {
+                _busy.value = false
+            }
         }
     }
 
